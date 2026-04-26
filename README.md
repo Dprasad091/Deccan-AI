@@ -2,6 +2,8 @@
 
 SkillTruth is a premium, multi-agent AI system designed to automate technical interviews, proficiency scoring, and personalized learning roadmaps. It leverages high-performance LLMs via Groq to provide instant, deep-dive candidate audits.
 
+[**View Sample Report**](SAMPLE_REPORT.md)
+
 ![System Architecture](C:\Users\prasa\.gemini\antigravity\brain\1de03a63-43c4-4175-b07b-a78d228a8ae6\skilltruth_architecture_1777209295644.png)
 
 ## 🚀 How to Launch

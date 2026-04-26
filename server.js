@@ -180,24 +180,36 @@ app.post("/api/pre-process", upload.fields([
 });
 
 // Existing Interview Endpoints (retained for assessment)
-app.post("/api/init", upload.single("resumeFile"), async (req, res) => {
+app.post("/api/init", async (req, res) => {
     try {
-        const jd = req.body.jd;
-        let resume = req.body.resumeText;
-        if (req.file) resume = await extractText(req.file);
+        const { jd, resume, mappedSkills } = req.body;
+
+        if (!jd || !resume || !mappedSkills) {
+            console.error("[Server] Init Fail: Missing required data in body.", Object.keys(req.body));
+            return res.status(400).json({ error: "Missing required session data (JD, Resume, or Skills)." });
+        }
+
+        console.log(`[Server] Initializing session for candidate: ${mappedSkills.candidate_name || 'Candidate'}`);
 
         const controller = new SkillTruthController();
         controller.state.jd = jd;
         controller.state.resume = resume;
-        controller.state.mappedSkills = await controller.agents.mapper.run(jd, resume);
-        const firstQuestion = await controller.agents.assessor.generateQuestion(controller.state.mappedSkills, [], jd);
+        controller.state.mappedSkills = mappedSkills;
+        
+        const firstQuestion = await controller.agents.assessor.generateQuestion(mappedSkills, [], jd);
 
         const sessionId = Date.now().toString();
-        sessions[sessionId] = { controller, history: [firstQuestion] };
+        sessions[sessionId] = { 
+            controller, 
+            history: [firstQuestion],
+            startTime: new Date()
+        };
+        
+        console.log(`[Server] Session ${sessionId} initialized.`);
         res.json({ sessionId, question: firstQuestion });
     } catch (err) {
-        console.error("Init Error:", err);
-        res.status(500).json({ error: err.message });
+        console.error("[Server] Init Error:", err);
+        res.status(500).json({ error: "Failed to initialize interview: " + err.message });
     }
 });
 
@@ -215,15 +227,26 @@ app.post("/api/chat", async (req, res) => {
         );
 
         if (nextQuestion.includes("INTERVIEW_COMPLETE")) {
+            console.log(`[Server] Interview ${sessionId} completed naturally. Generating report...`);
             session.controller.state.transcript = session.history.join("\n\n");
 
             // Execute the full post-interview pipeline
+            console.log("[Server] Phase 1: Scoring...");
             session.controller.state.scores = await session.controller.agents.scorer.run(session.controller.state.transcript);
+            
+            console.log("[Server] Phase 2: Gap Analysis...");
             session.controller.state.gaps = await session.controller.agents.gapAnalyzer.run(session.controller.state.mappedSkills, session.controller.state.scores);
+            
+            console.log("[Server] Phase 3: Learning Planner...");
             session.controller.state.plan = await session.controller.agents.planner.run(session.controller.state.gaps);
+            
+            console.log("[Server] Phase 4: Strategy Optimizer...");
             session.controller.state.optimizedStrategy = await session.controller.agents.optimizer.run(session.controller.state.plan, session.controller.state.gaps);
 
+            console.log("[Server] Phase 5: Report Generation...");
             const report = await session.controller.agents.reportGenerator.run(session.controller.state);
+            
+            console.log(`[Server] Report for ${sessionId} ready.`);
             return res.json({ complete: true, report });
         }
         session.history.push(nextQuestion);

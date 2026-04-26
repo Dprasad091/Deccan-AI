@@ -51,14 +51,23 @@ class Scorer {
             try {
                 return await parser.parse(cleanJson);
             } catch (e) {
-                // If it looks like a list of objects but missing brackets
+                // Handle wrapped objects (e.g., { "scores": [...] })
+                try {
+                    const parsed = JSON.parse(cleanJson);
+                    const arrayData = Array.isArray(parsed) ? parsed : (Object.values(parsed).find(Array.isArray) || []);
+                    if (arrayData.length > 0) return arrayData;
+                } catch (jsonErr) {
+                    // Ignore and try fallback
+                }
+                
+                // Fallback: If it looks like a list of objects but missing brackets
                 if (cleanJson.startsWith("{") && !cleanJson.startsWith("[")) {
                     try { return JSON.parse(`[${cleanJson}]`); } catch (e2) { throw e; }
                 }
                 throw e;
             }
         } catch (err) {
-            console.error("[Scorer Error] Parsing failed:", content);
+            console.error("[Scorer Error] Parsing failed:", content.substring(0, 500));
             throw err;
         }
     }

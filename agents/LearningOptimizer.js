@@ -41,7 +41,20 @@ class LearningOptimizer {
                 .replace("{gapAnalysis}", JSON.stringify(gapAnalysis))
                 .replace("{format_instructions}", parser.getFormatInstructions())
         );
-        return await parser.parse(response.content);
+        
+        let content = response.content;
+        try {
+            const cleanJson = extractJson(content);
+            return await parser.parse(cleanJson);
+        } catch (err) {
+            console.error("[LearningOptimizer Error] Parsing failed:", content.substring(0, 500));
+            try {
+                const cleanJson = extractJson(content);
+                return JSON.parse(cleanJson);
+            } catch (manualErr) {
+                throw err;
+            }
+        }
     }
 }
 

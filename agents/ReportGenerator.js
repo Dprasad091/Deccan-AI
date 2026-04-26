@@ -21,7 +21,7 @@ class ReportGenerator {
             z.object({
                 skill_assessment: z.array(z.object({
                     skill: z.string(),
-                    priority: z.enum(["Required", "Preferred"]),
+                    priority: z.string().describe("Required or Preferred"),
                     claimed: z.number(),
                     assessed: z.number(),
                     gap: z.number(),
@@ -64,6 +64,7 @@ class ReportGenerator {
             - Summarise strengths and gaps.
             - Map the 'learning_path' milestones clearly.
             - target_level MUST be a number.
+            - Return ONLY the JSON object.
 
             {format_instructions}`,
             inputVariables: ["transcript", "jd", "gaps", "plan", "scores"],
@@ -78,25 +79,65 @@ class ReportGenerator {
             scores: JSON.stringify(state.scores)
         });
         const response = await this.model.invoke(input);
-
+        
         let content = response.content;
-
+        
         try {
             const cleanJson = extractJson(content);
             const data = await parser.parse(cleanJson);
             return {
                 data,
-                markdown: data.executive_summary // Simplified
+                markdown: this.generateMarkdown(data)
             };
         } catch (err) {
             console.error("[ReportGenerator Error] JSON Parse failed:", content.substring(0, 500));
             try {
                 const cleanJson = extractJson(content);
                 const data = JSON.parse(cleanJson);
-                return { data, markdown: data.executive_summary || content };
+                return { 
+                    data, 
+                    markdown: data.executive_summary || this.generateMarkdown(data) || content 
+                };
             } catch (e2) {
+                console.error("[ReportGenerator Critical] Manual parse failed:", e2.message);
                 throw new Error("Failed to parse SkillProbe report structure.");
             }
+        }
+    }
+
+    generateMarkdown(data) {
+        if (!data) return "";
+        try {
+            return `
+# SkillProbe Audit Report: ${data.executive_summary ? 'Executive Summary' : 'Technical Assessment'}
+
+## 🎯 Executive Summary
+${data.executive_summary || "No summary provided."}
+
+## 📊 Technical Scorecard
+| Skill | Priority | Claimed | Assessed | Gap | Status |
+|-------|----------|---------|----------|-----|--------|
+${data.skill_assessment?.map(s => `| ${s.skill} | ${s.priority} | ${s.claimed} | ${s.assessed} | ${s.gap} | ${s.status} |`).join("\n") || "No skill data available."}
+
+## 🟢 Key Strengths
+${data.strengths?.map(s => `- ${s}`).join("\n") || "No strengths identified."}
+
+## 🔴 Critical Gaps
+${data.gaps?.map(g => `- ${g}`).join("\n") || "No significant gaps identified."}
+
+## 🚀 12-Week Learning Roadmap
+${data.learning_path?.map(lp => `
+### ${lp.skill} (Level ${lp.current_level} → ${lp.target_level})
+**Time Estimate:** ${lp.time_estimate}
+${lp.milestones?.map(m => `- **Weeks ${m.weeks}:** ${m.topic} (${m.resource})`).join("\n")}
+`).join("\n") || "No learning plan generated."}
+
+## 🗣 Communication & Soft Skills
+**Score:** ${data.communication?.overall || 0}/10
+**Pattern:** ${data.communication?.weakness_pattern || "N/A"}
+            `;
+        } catch (e) {
+            return data.executive_summary || "Error generating full markdown.";
         }
     }
 }

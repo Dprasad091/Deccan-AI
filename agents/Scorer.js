@@ -41,7 +41,7 @@ class Scorer {
         {format_instructions}`;
 
         const response = await this.model.invoke(
-            prompt.replace("{transcript}", transcript).replace("{format_instructions}", parser.getFormatInstructions())
+            prompt.split("{transcript}").join(transcript).split("{format_instructions}").join(parser.getFormatInstructions())
         );
 
         let content = response.content;

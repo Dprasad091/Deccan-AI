@@ -293,5 +293,19 @@ app.post("/api/end", async (req, res) => {
     }
 });
 
+// Global Error Handler
+app.use((err, req, res, next) => {
+    console.error("[Global Error Handler]", err);
+    res.status(500).json({ 
+        error: "Internal Server Error", 
+        message: err.message,
+        stack: err.stack // Always show stack during debugging
+    });
+});
+
 const PORT = 5000;
-app.listen(PORT, () => console.log(`MockHire Server running on port ${PORT}`));
+app.listen(PORT, () => {
+    console.log(`\n🚀 SkillProbe Server running on port ${PORT}`);
+    console.log(`📍 API Base: http://localhost:${PORT}/api`);
+    console.log(`🤖 LLM Model: ${process.env.LLM_MODEL || "llama-3.1-8b-instant"}\n`);
+});

@@ -17,6 +17,9 @@ class Assessor {
         const assessmentQueue = mappedSkills?.assessment_queue || { priority_1: [], priority_2: [], priority_3: [] };
         const skillCount = Object.values(assessmentQueue).flat().length;
 
+        // Truncate history to avoid token limits on 8B model
+        const recentHistory = history.length > 15 ? history.slice(-15) : history;
+
         const prompt = `You are SkillProbe — an expert AI interviewer and learning architect.
         
         YOUR MISSION:
@@ -27,7 +30,7 @@ class Assessor {
         - JD Analysis: ${JSON.stringify(mappedSkills?.jd_analysis || {})}
         - Resume Analysis: ${JSON.stringify(mappedSkills?.resume_analysis || {})}
         - Assessment Queue: ${JSON.stringify(assessmentQueue)}
-        - Interview History: ${history.join("\n")}
+        - Interview History: ${recentHistory.join("\n")}
 
         PROTOCOL:
         1. IF HISTORY IS EMPTY:
@@ -54,14 +57,20 @@ class Assessor {
 
         Generate the next sharp, diagnostic SkillProbe question:`;
 
-        const response = await this.model.invoke(prompt);
-        return response.content;
+        try {
+            const response = await this.model.invoke(prompt);
+            if (!response || !response.content) throw new Error("Empty response from AI");
+            return response.content;
+        } catch (err) {
+            console.error("[Assessor Error] Failed to generate question:", err.message);
+            throw err;
+        }
     }
 
     async run(mappedSkills) {
         console.log("[Assessor] Generating realistic technical transcript following SkillProbe protocol...");
         // This is for the CLI/Simulation mode
-        const allSkills = [...mappedSkills.assessment_queue.priority_1, ...mappedSkills.assessment_queue.priority_2].slice(0, 3);
+        const allSkills = [...(mappedSkills?.assessment_queue?.priority_1 || []), ...(mappedSkills?.assessment_queue?.priority_2 || [])].slice(0, 3);
 
         const prompt = `Generate a realistic interview transcript following the SkillProbe protocol for: ${allSkills.join(", ")}.
         Format: SkillProbe: [Question] and Candidate: [Honest, varied depth answer].

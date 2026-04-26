@@ -65,7 +65,11 @@ class SkillMapper {
             partialVariables: { format_instructions: parser.getFormatInstructions() },
         });
 
-        const input = await prompt.format({ jd, resume });
+        const input = prompt.template
+            .split("{jd}").join(jd)
+            .split("{resume}").join(resume)
+            .split("{format_instructions}").join(parser.getFormatInstructions());
+        
         const response = await this.model.invoke(input);
 
         let content = response.content;

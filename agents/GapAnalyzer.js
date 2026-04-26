@@ -45,9 +45,9 @@ class GapAnalyzer {
 
         const response = await this.model.invoke(
             prompt
-                .replace("{mappedSkills}", JSON.stringify(mappedSkills))
-                .replace("{skillScores}", JSON.stringify(skillScores))
-                .replace("{format_instructions}", parser.getFormatInstructions())
+                .split("{mappedSkills}").join(JSON.stringify(mappedSkills))
+                .split("{skillScores}").join(JSON.stringify(skillScores))
+                .split("{format_instructions}").join(parser.getFormatInstructions())
         );
 
         let content = response.content;

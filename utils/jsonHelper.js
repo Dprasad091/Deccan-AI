@@ -1,7 +1,12 @@
 function extractJson(text) {
-    // 1. Find the first occurrence of [ or {
-    const startBracket = text.match(/[\[\{]/);
-    if (!startBracket) return text;
+    if (!text) return "";
+    
+    // 1. Remove markdown code blocks if present
+    let cleaned = text.replace(/```json\s*/g, "").replace(/```\s*/g, "").trim();
+    
+    // 2. Find the first occurrence of [ or {
+    const startBracket = cleaned.match(/[\[\{]/);
+    if (!startBracket) return cleaned;
     
     const startIdx = startBracket.index;
     const charStack = [];
@@ -9,8 +14,8 @@ function extractJson(text) {
     const closingChar = openingChar === '[' ? ']' : '}';
     
     let endIdx = -1;
-    for (let i = startIdx; i < text.length; i++) {
-        const char = text[i];
+    for (let i = startIdx; i < cleaned.length; i++) {
+        const char = cleaned[i];
         if (char === openingChar) {
             charStack.push(char);
         } else if (char === closingChar) {
@@ -23,10 +28,10 @@ function extractJson(text) {
     }
     
     if (endIdx !== -1) {
-        return text.substring(startIdx, endIdx + 1);
+        return cleaned.substring(startIdx, endIdx + 1);
     }
     
-    return text;
+    return cleaned;
 }
 
 module.exports = { extractJson };

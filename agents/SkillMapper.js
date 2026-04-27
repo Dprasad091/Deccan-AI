@@ -22,28 +22,28 @@ class SkillMapper {
         const parser = StructuredOutputParser.fromZodSchema(
             z.object({
                 candidate_name: z.string().describe("Full name of the candidate"),
-                candidate_email: z.string().optional(),
+                email: z.string().optional().describe("Candidate's contact email address"),
                 jd_analysis: z.object({
-                    required_skills: z.array(z.string()),
-                    preferred_skills: z.array(z.string()),
-                    experience_level: z.string()
+                    required_skills: z.array(z.string()).describe("List of mandatory skills mentioned in JD"),
+                    preferred_skills: z.array(z.string()).describe("List of nice-to-have skills in JD"),
+                    experience_level: z.string().describe("Required experience level (e.g. Junior, Senior)")
                 }),
                 resume_analysis: z.object({
                     claimed_skills: z.array(z.object({
-                        skill: z.string(),
-                        years_exp: z.number(),
-                        context: z.string()
-                    })),
-                    thin_evidence_skills: z.array(z.string()),
-                    domain_background: z.string()
+                        skill: z.string().describe("Skill name"),
+                        years_exp: z.number().describe("Years of experience with this skill"),
+                        context: z.string().describe("Where or how this skill was used")
+                    })).describe("Skills explicitly mentioned in the resume"),
+                    thin_evidence_skills: z.array(z.string()).describe("Skills mentioned without enough supporting context"),
+                    domain_background: z.string().describe("The candidate's primary industry or domain")
                 }),
                 assessment_queue: z.object({
-                    priority_1: z.array(z.string()).describe("Direct matches for required skills"),
-                    priority_2: z.array(z.string()).describe("Secondary or implied skills"),
-                    priority_3: z.array(z.string()).describe("Adjacent skills to explore")
-                }),
-                resume_quality_score: z.number().min(0).max(100),
-                match_explanation: z.string()
+                    priority_1: z.array(z.string()).describe("Direct matches for required skills to verify first"),
+                    priority_2: z.array(z.string()).describe("Secondary or implied skills to check next"),
+                    priority_3: z.array(z.string()).describe("Adjacent skills or interests to explore if time permits")
+                }).describe("The planned order of skill assessment"),
+                resume_quality_score: z.number().min(0).max(100).describe("Overall match quality score from 0 to 100"),
+                match_explanation: z.string().describe("Brief justification for the match quality score")
             })
         );
 
@@ -59,35 +59,68 @@ class SkillMapper {
             CANDIDATE RESUME:
             {resume}
             
-            IMPORTANT: Output MUST be a valid JSON object following this schema. Do NOT return the schema itself, return the populated data.
+            IMPORTANT: Return ONLY the populated JSON object with ACTUAL data. Do NOT return the schema definition.
+            
+            Example format:
+            {{
+                "candidate_name": "Zara",
+                "email": "zara@example.com",
+                "jd_analysis": {{ "required_skills": ["React"], "preferred_skills": [], "experience_level": "Senior" }},
+                "resume_analysis": {{ "claimed_skills": [{{ "skill": "React", "years_exp": 5, "context": "Built SPAs" }}], "thin_evidence_skills": [], "domain_background": "Tech" }},
+                "assessment_queue": {{ "priority_1": ["React"], "priority_2": [], "priority_3": [] }},
+                "resume_quality_score": 85,
+                "match_explanation": "Strong candidate with React background."
+            }}
+
             {format_instructions}`,
             inputVariables: ["jd", "resume"],
             partialVariables: { format_instructions: parser.getFormatInstructions() },
         });
 
-        const input = prompt.template
-            .split("{jd}").join(jd)
-            .split("{resume}").join(resume)
-            .split("{format_instructions}").join(parser.getFormatInstructions());
-        
+        const input = await prompt.format({ jd, resume });
         const response = await this.model.invoke(input);
-
-        let content = response.content;
+        const content = response.content;
 
         try {
             const cleanJson = extractJson(content);
-            return await parser.parse(cleanJson);
+            const data = await parser.parse(cleanJson);
+            if (data.$schema || data.properties) {
+                throw new Error("LLM returned schema instead of data");
+            }
+            return data;
         } catch (err) {
-            console.error("[SkillMapper Error] Parsing failed:", content.substring(0, 500));
+            console.error("[SkillMapper Error] Parsing failed. Content preview:", content.substring(0, 500));
             try {
                 const cleanJson = extractJson(content);
-                return JSON.parse(cleanJson);
+                const parsed = JSON.parse(cleanJson);
+                
+                if (parsed.$schema || parsed.properties) {
+                    throw new Error("Schema detected");
+                }
+
+                return {
+                    candidate_name: parsed.candidate_name || "Candidate",
+                    email: parsed.email || "N/A",
+                    jd_analysis: parsed.jd_analysis || { required_skills: [], preferred_skills: [], experience_level: "N/A" },
+                    resume_analysis: parsed.resume_analysis || { claimed_skills: [], thin_evidence_skills: [], domain_background: "N/A" },
+                    assessment_queue: parsed.assessment_queue || { priority_1: [], priority_2: [], priority_3: [] },
+                    resume_quality_score: parsed.resume_quality_score || 0,
+                    match_explanation: parsed.match_explanation || "Processed via fallback logic."
+                };
             } catch (manualErr) {
-                throw err;
+                // Return a minimum valid structure to prevent crashes
+                return {
+                    candidate_name: "Candidate",
+                    email: "N/A",
+                    jd_analysis: { required_skills: [], preferred_skills: [], experience_level: "N/A" },
+                    resume_analysis: { claimed_skills: [], thin_evidence_skills: [], domain_background: "N/A" },
+                    assessment_queue: { priority_1: [], priority_2: [], priority_3: [] },
+                    resume_quality_score: 0,
+                    match_explanation: "Critical parsing failure. Please retry."
+                };
             }
         }
     }
 }
 
 module.exports = SkillMapper;
-

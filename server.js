@@ -50,7 +50,7 @@ app.post("/api/shortlist", upload.array("resumes"), async (req, res) => {
         const FastShortlister = require("./agents/FastShortlister");
         const fastShortlister = new FastShortlister();
 
-        console.log(`[Server] Turbo Shortlisting ${files.length} resumes...`);
+        console.log(`[Server] Fast Shortlisting ${files.length} resumes...`);
 
         const results = await Promise.all(files.map(async (file) => {
             try {
@@ -64,7 +64,7 @@ app.post("/api/shortlist", upload.array("resumes"), async (req, res) => {
                     email: mapped.email || "N/A"
                 };
             } catch (err) {
-                console.error(`[Server] Turbo Fail ${file.originalname}:`, err.message);
+                console.error(`[Server] Fast Audit Fail ${file.originalname}:`, err.message);
                 return {
                     id: Math.random().toString(36).substr(2, 9),
                     name: file.originalname,
@@ -77,7 +77,7 @@ app.post("/api/shortlist", upload.array("resumes"), async (req, res) => {
 
         res.json({ results });
     } catch (err) {
-        console.error("Turbo Shortlist Error:", err);
+        console.error("Fast Shortlist Error:", err);
         res.status(500).json({ error: err.message });
     }
 });
@@ -163,16 +163,17 @@ app.post("/api/pre-process", upload.fields([
 
         console.log(`[Server] Sending to SkillMapper. JD chars: ${jd.length}, Resume chars: ${resume.length}`);
 
-        const SkillTruthController = require("./controller");
         const controller = new SkillTruthController();
         const mappedSkills = await controller.agents.mapper.run(jd, resume);
 
-        console.log(`[Server] Mapping complete. Extracted ${mappedSkills.jd_analysis.required_skills.length} req skills.`);
+        console.log(`[Server] Mapping complete.`);
+        const reqSkillsCount = mappedSkills?.jd_analysis?.required_skills?.length || 0;
+        console.log(`[Server] Extracted ${reqSkillsCount} req skills.`);
 
         // Extract basic candidate info if possible
-        const candidateName = mappedSkills.candidate_name || "Candidate";
+        const candidateName = mappedSkills?.candidate_name || "Candidate";
 
-        res.json({ mappedSkills, candidateName });
+        res.json({ mappedSkills, jd, resume, candidateName });
     } catch (err) {
         console.error("[Server] Pre-process Error:", err);
         res.status(500).json({ error: "AI Processing Error: " + err.message });
@@ -226,8 +227,8 @@ app.post("/api/chat", async (req, res) => {
             session.controller.state.jd
         );
 
-        if (nextQuestion.includes("INTERVIEW_COMPLETE")) {
-            console.log(`[Server] Interview ${sessionId} completed naturally. Generating report...`);
+        if (nextQuestion.toUpperCase().includes("INTERVIEW_COMPLETE")) {
+            console.log(`[Server] Interview ${sessionId} completed. Generating report...`);
             session.controller.state.transcript = session.history.join("\n\n");
 
             // Execute the full post-interview pipeline

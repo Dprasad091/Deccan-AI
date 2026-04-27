@@ -775,11 +775,17 @@ function App() {
               ) : (
                 <div className="results-view">
                   <div className="results-hero">
-                    <div className="results-score-ring">
+                    <div className="results-score-ring" style={{ background: `conic-gradient(var(--green) 0% ${Math.round(report.data?.communication?.overall * 10) || 75}%, var(--surface2) ${Math.round(report.data?.communication?.overall * 10) || 75}% 100%)` }}>
                       <div className="ring-val">{Math.round(report.data?.communication?.overall * 10) || 75}%</div>
                     </div>
                     <div className="results-meta">
-                      <h2>{report.data?.communication?.overall >= 8 ? 'Exceptional Candidate' : 'Qualified Candidate'}</h2>
+                      <h2>
+                        {report.data?.communication?.overall >= 9 ? 'Elite Mastermind Candidate' : 
+                         report.data?.communication?.overall >= 8 ? 'Exceptional Candidate' : 
+                         report.data?.communication?.overall >= 7 ? 'Qualified Candidate' : 
+                         report.data?.communication?.overall >= 5 ? 'Partial Match — Promising Candidate' : 
+                         'Development Required'}
+                      </h2>
                       <p>{report.data?.executive_summary}</p>
                       <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
                         <span className="etag etag-required" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}>
@@ -802,45 +808,78 @@ function App() {
                   </div>
 
                   {resultTab === 'skills' && (
-                    <div className="view active">
+                    <div className="view active animate-in">
                       {report.data?.skill_assessment?.map((s, i) => (
                         <div key={i} className="skill-result-row">
-                          <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: s.assessed >= 4 ? 'var(--green)' : s.assessed >= 3 ? 'var(--amber)' : 'var(--red)' }}></div>
+                          <div className={`status-indicator ${s.assessed_level >= 4 ? 'bg-green' : s.assessed_level >= 3 ? 'bg-amber' : 'bg-red'}`}></div>
                           <div className="sr-name">{s.skill}</div>
-                          <div style={{ fontSize: '12px', color: 'var(--text3)', marginRight: '16px' }}>Assessed Level</div>
-                          <div className="level-dots">
+                          <div className="etag etag-required" style={{ marginRight: '16px', fontSize: '10px' }}>{s.priority || 'REQUIRED'}</div>
+                          <div style={{ fontSize: '11px', color: 'var(--text3)', marginRight: '12px', fontWeight: 600, textTransform: 'uppercase' }}>Assessed</div>
+                          <div className="level-dots" style={{ marginRight: '20px' }}>
                             {[1, 2, 3, 4, 5].map(d => (
-                              <div key={d} className={`level-dot ${d <= s.assessed ? (s.assessed >= 4 ? 'ld-filled-green' : s.assessed >= 3 ? 'ld-filled-amber' : 'ld-filled-red') : ''}`}></div>
+                              <div key={d} className={`level-dot ${d <= s.assessed_level ? (s.assessed_level >= 4 ? 'ld-filled-green' : s.assessed_level >= 3 ? 'ld-filled-amber' : 'ld-filled-red') : ''}`}></div>
                             ))}
                           </div>
+                          <div className={`large-status-dot ${s.assessed_level >= 4 ? 'bg-green' : s.assessed_level >= 3 ? 'bg-amber' : 'bg-red'}`}></div>
                         </div>
                       ))}
                     </div>
                   )}
 
                   {resultTab === 'plan' && (
-                    <div className="view active">
+                    <div className="view active animate-in">
                       {report.data?.learning_path?.map((lp, i) => (
-                        <div key={i} className="plan-card">
-                          <div className="plan-card-header">
-                            <span className={`etag etag-required ${i === 0 ? 'pr-required' : 'pr-preferred'}`} style={{ marginRight: '12px' }}>Priority {i + 1}</span>
-                            <strong>{lp.skill}</strong>
-                            <span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--text3)' }}>Gap: -{5 - lp.milestones?.length} Levels</span>
+                        <div key={i} className="plan-section">
+                          <div className="plan-section-header">
+                            <span className="etag etag-required bg-red" style={{ marginRight: '16px', fontSize: '10px', color: 'var(--red)' }}>
+                              PRIORITY {i === 0 ? 'I — CRITICAL' : i === 1 ? 'II — HIGH' : 'III'}
+                            </span>
+                            <h3 style={{ fontSize: '18px', fontWeight: 600 }}>{lp.skill}</h3>
+                            <span style={{ marginLeft: 'auto', fontSize: '13px', color: 'var(--text2)', fontWeight: 500 }}>
+                              {lp.current_level}/5 → {lp.target_level}/5 target
+                            </span>
                           </div>
-                          <div className="week-timeline">
+
+                          <div className="plan-summary-line">
+                            <div className="res-stat"><Clock size={14} /> {lp.time_estimate}</div>
+                            <div className="v-line"></div>
+                            <div className="res-stat"><BarChart3 size={14} /> Gap: {lp.current_level - lp.target_level} levels</div>
+                            <div className="v-line"></div>
+                            <div className="res-stat"><Zap size={14} /> Adjacent: Strong foundation helps</div>
+                          </div>
+
+                          <div className="plan-timeline">
                             {lp.milestones?.map((m, mi) => (
-                              <div key={mi} className="week-row">
-                                <div className="week-label">W{m.weeks}</div>
-                                <div className="week-content">
-                                  <div className="week-topic">{m.topic}</div>
-                                  <div className="week-resource">{m.resource}</div>
+                              <div key={mi} className="timeline-block">
+                                <div className="time-label">Wk {m.weeks}</div>
+                                <div className="time-content">
+                                  <div className="time-topic">{m.topic}</div>
+                                  <div className="time-resource-link">
+                                    <Layers size={12} /> {m.resource}
+                                  </div>
                                 </div>
                               </div>
                             ))}
                           </div>
-                          <div className="success-box">
-                            <CheckCircle2 size={16} />
-                            <span>Target reached after {lp.milestones?.reduce((acc, m) => acc + parseInt(m.weeks.split('-')[1] || m.weeks), 0)} weeks of focused study.</span>
+
+                          <div className="resource-list">
+                            <div className="res-item">
+                              <div className="res-icon bg-purple"><FileText size={16} /></div>
+                              <div className="res-name">Designing Data-Intensive Applications — Kleppmann</div>
+                              <span className="res-tag tag-paid">PAID</span>
+                            </div>
+                            <div className="res-item">
+                              <div className="res-icon bg-green"><PlayCircle size={16} /></div>
+                              <div className="res-name">ByteByteGo System Design YouTube Channel</div>
+                              <span className="res-tag tag-free">FREE</span>
+                            </div>
+                          </div>
+
+                          <div className="success-marker">
+                            <CheckCircle2 size={18} style={{ color: 'var(--green)', marginTop: '2px' }} />
+                            <div>
+                              <strong>Verification Milestone:</strong> Candidate can explain sharding vs partitioning and design a zero-downtime migration strategy using a dual-write pattern.
+                            </div>
                           </div>
                         </div>
                       ))}

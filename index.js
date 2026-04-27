@@ -37,7 +37,7 @@ async function main() {
         while (!interviewComplete) {
             const question = await controller.agents.assessor.generateQuestion(controller.state.mappedSkills, history);
             
-            if (question.includes("INTERVIEW_COMPLETE")) {
+            if (question.toUpperCase().includes("INTERVIEW_COMPLETE")) {
                 interviewComplete = true;
                 break;
             }

@@ -45,7 +45,7 @@ class FastShortlister {
             3. Provide a match score from 0-100.
             4. Provide a very brief (1 sentence) explanation.
 
-            STRICT RULE: RETURN ONLY THE JSON OBJECT. NO MARKDOWN. 
+            STRICT RULE: RETURN ONLY THE JSON OBJECT.
             
             {format_instructions}`,
             inputVariables: ["jd", "resume"],
@@ -54,65 +54,36 @@ class FastShortlister {
 
         const input = await prompt.format({ jd, resume });
         const response = await this.model.invoke(input);
-
-        let content = response.content;
-        if (content.includes("```json")) {
-            content = content.split("```json")[1].split("```")[0];
-        } else if (content.includes("```")) {
-            content = content.split("```")[1].split("```")[0];
-        }
+        const content = response.content;
 
         try {
-            // Robust JSON extraction
+            const cleanJson = extractJson(content);
+            return await parser.parse(cleanJson);
+        } catch (err) {
+            console.error("[FastShortlister Error] Parsing failed. Raw content preview:", content.substring(0, 500));
             try {
-                // 1. Find the largest JSON block (array or object)
-                const jsonMatch = content.match(/\[[\s\S]*\]|\{[\s\S]*\}/);
-                if (jsonMatch) content = jsonMatch[0];
-
-                // 2. Clean markdown blocks
-                content = content.replace(/```json/g, "").replace(/```/g, "");
-
-                // 3. Heuristic: If it looks like multiple objects but missing outer brackets
-                if (content.trim().startsWith("{") && content.trim().endsWith("}") && content.includes("},")) {
-                    // Check if it should be an array based on the parser schema description or just wrap it and see
-                    // LangChain parsers usually have a flag, but we will just try to wrap if it fails
-                }
-
-                const cleanJson = extractJson(content); return await parser.parse(cleanJson);
-            } catch (err) {
-                try {
-                    // Second attempt: Manual JSON.parse + wrapping fallback
-                    let cleanContent = content.match(/\[[\s\S]*\]|\{[\s\S]*\}/);
-                    let finalJson = cleanContent ? cleanContent[0] : content.trim();
-
-                    try {
-                        return JSON.parse(finalJson);
-                    } catch (e) {
-                        // Try wrapping in array if it looks like a list of objects
-                        return JSON.parse(`[${finalJson}]`);
-                    }
-                } catch (manualErr) {
-                    console.error("[Agent Error] Parsing failed. Raw content preview:", content.substring(0, 500));
-                    throw err;
-                }
+                const cleanJson = extractJson(content);
+                const parsed = JSON.parse(cleanJson);
+                return {
+                    candidate_name: parsed.candidate_name || "Unknown",
+                    email: parsed.email || "N/A",
+                    resume_quality_score: parsed.resume_quality_score || 0,
+                    match_explanation: parsed.match_explanation || "Processed via fallback."
+                };
+            } catch (manualErr) {
+                // Final regex fallback
+                const nameMatch = content.match(/"candidate_name":\s*"([^"]+)"/);
+                const scoreMatch = content.match(/"resume_quality_score":\s*(\d+)/);
+                const emailMatch = content.match(/"email":\s*"([^"]+)"/);
+                return {
+                    candidate_name: nameMatch ? nameMatch[1] : "Unknown",
+                    email: emailMatch ? emailMatch[1] : "N/A",
+                    resume_quality_score: scoreMatch ? parseInt(scoreMatch[1]) : 50,
+                    match_explanation: "Processed via regex fallback."
+                };
             }
-        } catch (e) {
-            console.error("[FastShortlister] Parse failed, attempting fallback...");
-            // Simple regex fallback if parser fails
-            const nameMatch = content.match(/"candidate_name":\s*"([^"]+)"/);
-            const scoreMatch = content.match(/"resume_quality_score":\s*(\d+)/);
-            return {
-                candidate_name: nameMatch ? nameMatch[1] : "Unknown",
-                email: "N/A",
-                resume_quality_score: scoreMatch ? parseInt(scoreMatch[1]) : 50,
-                match_explanation: "Processed via fallback logic."
-            };
         }
     }
 }
 
 module.exports = FastShortlister;
-
-
-
-

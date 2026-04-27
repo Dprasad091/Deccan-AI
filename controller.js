@@ -59,12 +59,11 @@ class SkillTruthController {
     generateFinalReport() {
         return {
             transcript: this.state.transcript,
-            scoresTable: this.state.scores,
+            skillAssessment: this.state.reportData?.skill_assessment || this.state.scores,
             gapAnalysis: this.state.gaps,
             learningPlan: this.state.plan,
             optimizedStrategy: this.state.optimizedStrategy,
-            data: this.state.reportData,
-            markdown: this.state.finalReportMarkdown,
+            reportMarkdown: this.state.finalReportMarkdown,
             keyInsights: {
                 hiringReadiness: this.state.optimizedStrategy?.career_feasibility?.status || "Analyzing",
                 riskAreas: this.state.gaps?.significant_gap || [],

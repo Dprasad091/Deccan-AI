@@ -24,7 +24,9 @@ import {
   Layers
 } from 'lucide-react';
 
-const API_BASE = "http://localhost:5000/api";
+const API_BASE = window.location.origin.includes("localhost") 
+  ? "http://localhost:5000/api" 
+  : window.location.origin + "/api";
 
 function App() {
   const [view, setView] = useState('dashboard');

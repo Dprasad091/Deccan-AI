@@ -294,19 +294,31 @@ app.post("/api/end", async (req, res) => {
     }
 });
 
+const path = require("path");
+
+// Serve static files from the React app
+app.use(express.static(path.join(__dirname, "client/dist")));
+
+// The "catchall" handler
+app.get("*", (req, res) => {
+    if (!req.path.startsWith("/api")) {
+        res.sendFile(path.join(__dirname, "client/dist/index.html"));
+    }
+});
+
 // Global Error Handler
 app.use((err, req, res, next) => {
-    console.error("[Global Error Handler]", err);
+    console.error("[Server Internal Error]:", err);
     res.status(500).json({ 
         error: "Internal Server Error", 
         message: err.message,
-        stack: err.stack // Always show stack during debugging
+        stack: err.stack
     });
 });
 
-const PORT = 5000;
-app.listen(PORT, () => {
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, "0.0.0.0", () => {
     console.log(`\n🚀 SkillProbe Server running on port ${PORT}`);
-    console.log(`📍 API Base: http://localhost:${PORT}/api`);
+    console.log(`📍 API Base: /api`);
     console.log(`🤖 LLM Model: ${process.env.LLM_MODEL || "llama-3.1-8b-instant"}\n`);
 });
